@@ -15,7 +15,9 @@ const sample = {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/#key=test-only");
-  await expect(page.getByRole("textbox")).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Текст встречи" }),
+  ).toBeVisible();
   await expect(page).toHaveURL("/");
 });
 test("validation and undo", async ({ page }) => {
@@ -176,3 +178,107 @@ test("reduced motion and retaining results on a failed refresh", async ({
   await expect(result).toContainText(sample.summary);
   await expect(page.getByRole("textbox")).toHaveValue(transcript);
 });
+
+test("invalid replies are distinct from offline errors and allow retry", async ({
+  page,
+}) => {
+  let attempt = 0;
+  await page.route("**/api/summarize", (route) => {
+    switch (++attempt) {
+      case 1:
+        return route.abort("internetdisconnected");
+      case 2:
+        return route.fulfill({ json: { unexpected: true } });
+      case 3:
+        return route.fulfill({
+          contentType: "text/html",
+          body: "<html>Oops</html>",
+        });
+      default:
+        return route.fulfill({ json: sample });
+    }
+  });
+  const editor = page.getByRole("textbox");
+  await editor.fill(transcript);
+  await editor.press("Control+Enter");
+  await expect(page.getByRole("status")).toContainText("Нет связи");
+  const retry = page.getByRole("button", { name: "Повторить" });
+  for (let i = 0; i < 2; i++) {
+    await retry.click();
+    await expect(page.getByRole("status")).toContainText(
+      "Не удалось прочитать ответ",
+    );
+    await expect(editor).toHaveValue(transcript);
+  }
+  await retry.click();
+  await expect(
+    page.getByRole("heading", { name: "Резюме встречи" }),
+  ).toBeVisible();
+  expect(attempt).toBe(4);
+});
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`long meeting navigation with motion setting ${reducedMotion}`, async ({
+    page,
+    isMobile,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    const lines = Array.from({ length: 241 }, (_, i) => `Реплика ${i}.`);
+    const locations = [3, 50, 90, 120, 186, 239];
+    const tasks = locations.map((line, i) => {
+      const evidence = `Аня проверит отчёт ${i}.`;
+      lines[line] = evidence;
+      return {
+        ...sample.tasks[0],
+        description: `Проверить отчёт ${i}`,
+        evidence,
+      };
+    });
+    const text = lines.join("\n");
+    await page.route("**/api/summarize", (route) =>
+      route.fulfill({
+        json: { summary: sample.summary, tasks },
+      }),
+    );
+    const editor = page.getByRole("textbox");
+    await editor.fill(text);
+    await page.getByRole("button", { name: "Подвести итоги" }).click();
+    const results = page.getByRole("region", { name: "Итоги встречи" });
+    await expect(results).toBeFocused();
+    if (isMobile) {
+      const heading = results.getByRole("heading", { name: "Резюме встречи" });
+      let lastTop: number | undefined;
+      await expect
+        .poll(async () => {
+          const top = (await heading.boundingBox())!.y;
+          const stable = top === lastTop;
+          lastTop = top;
+          return stable && top > 0 && top < 65;
+        })
+        .toBe(true);
+      await expect(results.getByText("Скопировать всё")).toBeInViewport({
+        ratio: 1,
+      });
+    }
+    for (const i of [3, 0, 5]) {
+      const task = results.getByRole("listitem").nth(i);
+      await task.getByRole("button", { name: /Цитата/ }).click();
+      await task.getByText("Выделить в тексте").click();
+      await expect(editor).toBeFocused();
+      await expect(editor).toBeInViewport({ ratio: 0.99 });
+      await expect
+        .poll(() =>
+          editor.evaluate((el: HTMLTextAreaElement, line) => {
+            const style = getComputedStyle(el);
+            const lineHeight = parseFloat(style.lineHeight);
+            const top =
+              parseFloat(style.paddingTop) + line * lineHeight - el.scrollTop;
+            return top >= 0 && top + lineHeight <= el.clientHeight
+              ? el.value.slice(el.selectionStart, el.selectionEnd)
+              : null;
+          }, locations[i]),
+        )
+        .toBe(tasks[i].evidence);
+    }
+  });
+}

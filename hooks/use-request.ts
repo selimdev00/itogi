@@ -12,8 +12,12 @@ export function useRequest() {
     setError("");
     try {
       await action();
-    } catch {
-      setError(NETWORK_ERROR);
+    } catch (error) {
+      setError(
+        error instanceof DOMException && error.name === "TimeoutError"
+          ? "Сервер не ответил вовремя. Попробуйте ещё раз."
+          : NETWORK_ERROR,
+      );
     } finally {
       running.current = false;
       setPending(false);

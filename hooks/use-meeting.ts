@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRequest } from "@/hooks/use-request";
 import { meeting, transcript, type Meeting } from "@/lib/meeting";
-import { NETWORK_ERROR, SAMPLE } from "@/lib/client";
+import { highlightQuote } from "@/lib/navigation";
+import { INVALID_RESPONSE, SAMPLE } from "@/lib/client";
 
 export function useMeeting(onExpired: () => void) {
   const [text, setText] = useState("");
@@ -32,10 +33,7 @@ export function useMeeting(onExpired: () => void) {
     editor.current?.focus();
   }
   function highlight(quote: string) {
-    const start = text.indexOf(quote);
-    if (start < 0 || !editor.current) return;
-    editor.current.focus();
-    editor.current.setSelectionRange(start, start + quote.length);
+    if (editor.current) void highlightQuote(editor.current, quote);
   }
   function submit() {
     const input = transcript.safeParse(text);
@@ -55,12 +53,21 @@ export function useMeeting(onExpired: () => void) {
         onExpired();
         return;
       }
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
       if (!response.ok) {
-        request.setError(data.error || NETWORK_ERROR);
+        request.setError(
+          typeof data?.error === "string" && data.error.trim()
+            ? data.error
+            : INVALID_RESPONSE,
+        );
         return;
       }
-      setResult(meeting.parse(data));
+      const parsed = meeting.safeParse(data);
+      if (!parsed.success) {
+        request.setError(INVALID_RESPONSE);
+        return;
+      }
+      setResult(parsed.data);
     });
   }
   return {

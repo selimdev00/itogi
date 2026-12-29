@@ -7,6 +7,7 @@ import {
   taskText,
   NO_TASKS,
 } from "@/lib/meeting";
+import { afterLayout, scrollBehavior } from "@/lib/navigation";
 import { Button, Expand, Heading } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
 
@@ -81,15 +82,17 @@ export function Results({
     const section = ref.current;
     if (!section) return;
     section.focus({ preventScroll: true });
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    if (window.matchMedia("(width < 64rem)").matches) {
-      section.scrollIntoView({
-        block: "start",
-        behavior: reduced ? "instant" : "smooth",
-      });
-    }
+    const stacked = window.matchMedia("(width < 64rem)");
+    if (!stacked.matches) return;
+    let cancelled = false;
+    void afterLayout(section).then((focused) => {
+      if (!cancelled && focused && stacked.matches) {
+        section.scrollIntoView({ block: "start", behavior: scrollBehavior() });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
   return (
     <section

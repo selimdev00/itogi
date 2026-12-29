@@ -21,6 +21,11 @@ const cases = [
     expected: [["Оля", "четвергу"]],
   },
   {
+    name: "retain conditions when deadline changes",
+    text: "Лена: Проверю отправку на iPhone и Android при обрыве связи и с большой задержкой к среде. Ира: Выпуск по плану. Лена: Меняю только срок. Проверю отправку на iPhone и Android к четвергу.",
+    expected: [["Лена", "четвергу"]],
+  },
+  {
     name: "no owner",
     text: "Договорились проверить все ссылки до завтра. Кто возьмёт задачу, пока не решили.",
     expected: [[null, "завтра"]],
@@ -44,6 +49,13 @@ for (const item of cases)
         if (date) expect(task?.deadline).toContain(date);
         else expect(task?.deadline).toBeNull();
       });
+      if (item.name === "retain conditions when deadline changes") {
+        const { description } = result.tasks[0];
+        expect(description).toMatch(
+          /обрыв|отключ|пропад|потер|разрыв|без связ|отсутств/i,
+        );
+        expect(description).toMatch(/задерж|медлен/i);
+      }
       if (item.name === "release date")
         expect(result.summary).toMatch(/пятниц/);
     },
