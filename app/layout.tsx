@@ -11,7 +11,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#edf4f5" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru">
+    <html
+      lang="ru"
+      className="scheme-light bg-canvas text-ink caret-accent selection:bg-selection [scrollbar-color:#839fa5_transparent]"
+    >
       <body>{children}</body>
     </html>
   );

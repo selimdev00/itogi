@@ -1,9 +1,15 @@
-import Notebook from "./notebook";
-import { authorized } from "../lib/access";
+import Notebook from "@/app/notebook";
+import { Header } from "@/components/header";
+import { SESSION_COOKIE, authorized } from "@/lib/access";
 import { cookies } from "next/headers";
 
 export default async function Page() {
   return (
-    <Notebook locked={!authorized((await cookies()).get("itogi")?.value)} />
+    <>
+      <Header />
+      <Notebook
+        locked={!authorized((await cookies()).get(SESSION_COOKIE)?.value)}
+      />
+    </>
   );
 }

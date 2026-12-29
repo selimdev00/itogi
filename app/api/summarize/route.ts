@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
-import { authorized } from "../../../lib/access";
+import { SESSION_COOKIE, authorized } from "@/lib/access";
 import { z } from "zod";
-import { generate, Offline } from "../../../lib/generate";
-import { EMPTY, LIMIT, LONG, transcript } from "../../../lib/meeting";
-import { createBudget } from "../../../lib/budget";
+import { generate, Offline } from "@/lib/generate";
+import { EMPTY, LIMIT, LONG, transcript } from "@/lib/meeting";
+import { createBudget } from "@/lib/budget";
 
 const requestSchema = z.strictObject({ text: transcript });
 const reserve = createBudget(
@@ -40,7 +40,7 @@ async function readBody(req: Request) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!authorized(req.cookies.get("itogi")?.value))
+  if (!authorized(req.cookies.get(SESSION_COOKIE)?.value))
     return fail("Введите ключ доступа ещё раз.", 401);
   if (
     req.headers.get("content-type")?.split(";")[0].trim() !== "application/json"

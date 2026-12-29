@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { generate } from "../lib/generate";
+import { generate } from "@/lib/generate";
 
 const cases = [
   {

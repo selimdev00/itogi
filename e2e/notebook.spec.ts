@@ -61,7 +61,9 @@ test("keyboard submit, error recovery, evidence and editing", async ({
     ),
   ).toBe(sample.tasks[0].evidence);
   await editor.fill("Изменения");
-  await expect(page.locator(".results")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Итоги встречи" })).toHaveCount(
+    0,
+  );
 });
 test("session, loading, no actions and accessible layout", async ({ page }) => {
   await page.reload();
@@ -123,4 +125,54 @@ test("help, long excerpts and keyboard focus", async ({ page }) => {
       editor.evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight),
     )
     .toBeLessThan(80);
+});
+
+test("focusing the editor leaves the paper and margin unchanged", async ({
+  page,
+}) => {
+  const editor = page.getByRole("textbox");
+  const appearance = () =>
+    editor.evaluate((field) => {
+      const style = getComputedStyle(field);
+      const paper = field.parentElement!;
+      const margin = getComputedStyle(paper, "::after");
+      return [
+        style.outlineStyle,
+        style.boxShadow,
+        getComputedStyle(paper).boxShadow,
+        margin.width,
+        margin.backgroundColor,
+      ];
+    });
+  const before = await appearance();
+  await editor.focus();
+  await expect(editor).toBeFocused();
+  expect(await appearance()).toEqual(before);
+  await page.keyboard.press("Tab");
+  await expect(editor).not.toBeFocused();
+});
+
+test("reduced motion and retaining results on a failed refresh", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let first = true;
+  await page.route("**/api/summarize", (route) => {
+    if (first) {
+      first = false;
+      return route.fulfill({ json: sample });
+    }
+    return route.fulfill({ status: 503, json: { error: "Попробуйте позже." } });
+  });
+  await page.getByRole("textbox").fill(transcript);
+  await page.getByRole("button", { name: "Подвести итоги" }).click();
+  const result = page.getByRole("region", { name: "Итоги встречи" });
+  await expect(result).toHaveCSS("animation-name", "none");
+  await expect(page.getByRole("main")).toHaveCSS("transition-duration", "0s");
+  await page.getByText("Цитата").click();
+  await expect(page.getByRole("blockquote")).toBeVisible();
+  await page.getByRole("button", { name: "Обновить итоги" }).click();
+  await expect(page.getByText("Попробуйте позже.")).toBeVisible();
+  await expect(result).toContainText(sample.summary);
+  await expect(page.getByRole("textbox")).toHaveValue(transcript);
 });

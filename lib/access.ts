@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+export const SESSION_COOKIE = "itogi";
 export const SESSION_SECONDS = 86400;
 export function session(expires = Date.now() + SESSION_SECONDS * 1000) {
   const key = process.env.ITOGI_ACCESS_KEY;

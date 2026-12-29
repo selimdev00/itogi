@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { NextRequest } from "next/server";
-import { POST } from "../app/api/summarize/route";
-import { POST as login } from "../app/api/access/route";
-import { authorized, session } from "../lib/access";
-import { parseResult, generate, Offline } from "../lib/generate";
-import { createBudget } from "../lib/budget";
-import { LIMIT, meetingText, NO_TASKS } from "../lib/meeting";
+import { POST } from "@/app/api/summarize/route";
+import { POST as login } from "@/app/api/access/route";
+import { authorized, session } from "@/lib/access";
+import { parseResult, generate, Offline } from "@/lib/generate";
+import { createBudget } from "@/lib/budget";
+import { LIMIT, meetingText, NO_TASKS } from "@/lib/meeting";
 
-vi.mock("../lib/generate", async (load) => ({
-  ...(await load<typeof import("../lib/generate")>()),
+vi.mock("@/lib/generate", async (load) => ({
+  ...(await load<typeof import("@/lib/generate")>()),
   generate: vi.fn(),
 }));
 const text = "Аня проверит форму.";
