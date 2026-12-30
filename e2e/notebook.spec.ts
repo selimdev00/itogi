@@ -70,6 +70,7 @@ test("keyboard submit, error recovery, evidence and editing", async ({
 test("session, loading, no actions and accessible layout", async ({ page }) => {
   await page.reload();
   await page.getByText("Вставить пример").click();
+  await page.getByRole("button", { name: /Короткий/ }).click();
   let finish!: () => void;
   const wait = new Promise<void>((resolve) => {
     finish = resolve;

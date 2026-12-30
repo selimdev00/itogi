@@ -2,15 +2,27 @@ import { useEffect, useRef, useState } from "react";
 import { useRequest } from "@/hooks/use-request";
 import { meeting, transcript, type Meeting } from "@/lib/meeting";
 import { highlightQuote } from "@/lib/navigation";
-import { INVALID_RESPONSE, SAMPLE } from "@/lib/client";
+import { INVALID_RESPONSE, examples } from "@/lib/client";
+import { useHistory } from "@/hooks/use-history";
+import type { Entry } from "@/lib/history";
 
-export function useMeeting(onExpired: () => void) {
+export function useMeeting(
+  onExpired: () => void,
+  locked: boolean,
+  long: string,
+) {
+  const history = useHistory(locked);
+  const samples = examples(long);
+  const [revision, setRevision] = useState(0);
   const [text, setText] = useState("");
   const [result, setResult] = useState<Meeting | null>(null);
   const [undo, setUndo] = useState("");
   const editor = useRef<HTMLTextAreaElement>(null);
   const request = useRequest();
-  const dirty = !!text.trim() && text !== SAMPLE;
+  const dirty =
+    !!text.trim() &&
+    !samples.some((s) => s.text === text) &&
+    !history.entries.some((e) => e.text === text);
   useEffect(() => {
     if (!dirty) return;
     function warn(e: BeforeUnloadEvent) {
@@ -22,38 +34,57 @@ export function useMeeting(onExpired: () => void) {
   }, [dirty]);
 
   function edit(value: string) {
+    if (request.pending) return;
     setText(value);
     setResult(null);
-    setUndo("");
+    setUndo(value ? "" : text);
     request.setError("");
   }
   function replace(value: string) {
+    if (request.pending) return;
     edit(value);
-    if (!value) setUndo(text);
+    if (editor.current) editor.current.scrollTop = 0;
+    editor.current?.focus();
+  }
+  function restore(entry: Entry) {
+    if (request.pending) return;
+    edit(entry.text);
+    if (editor.current) editor.current.scrollTop = 0;
+    setRevision((n) => n + 1);
+    setResult(entry.result);
+  }
+  function stop() {
+    request.cancel();
     editor.current?.focus();
   }
   function highlight(quote: string) {
     if (editor.current) void highlightQuote(editor.current, quote);
   }
   function submit() {
+    if (request.pending) return;
     const input = transcript.safeParse(text);
     if (!input.success) {
       request.setError(input.error.issues[0].message);
       editor.current?.focus();
       return;
     }
-    return request.run(async () => {
+    return request.run(async (signal) => {
+      const timeout = AbortSignal.timeout(70000);
       const response = await fetch("/api/summarize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: input.data }),
-        signal: AbortSignal.timeout(70000),
+        signal: AbortSignal.any([signal, timeout]),
       });
+      signal.throwIfAborted();
+      timeout.throwIfAborted();
       if (response.status === 401) {
         onExpired();
         return;
       }
       const data = await response.json().catch(() => null);
+      signal.throwIfAborted();
+      timeout.throwIfAborted();
       if (!response.ok) {
         request.setError(
           typeof data?.error === "string" && data.error.trim()
@@ -67,10 +98,18 @@ export function useMeeting(onExpired: () => void) {
         request.setError(INVALID_RESPONSE);
         return;
       }
+      setRevision((n) => n + 1);
       setResult(parsed.data);
+      history.save(text, parsed.data);
     });
   }
   return {
+    samples,
+    history,
+    dirty,
+    revision,
+    restore,
+    stop,
     text,
     result,
     editor,

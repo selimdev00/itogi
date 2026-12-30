@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { Help } from "@/components/help";
 
-export function Header() {
+export function Header({ children }: { children: React.ReactNode }) {
   return (
     <>
       <a
@@ -22,7 +22,10 @@ export function Header() {
           />
           Итоги
         </div>
-        <Help />
+        <div className="flex items-center gap-3 sm:gap-6">
+          {children}
+          <Help />
+        </div>
       </header>
     </>
   );

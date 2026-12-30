@@ -27,6 +27,8 @@ export function Button({
       className={clsx(
         "inline-flex items-center motion-safe:enabled:active:scale-[.975]",
         "motion-safe:transition-[color,background-color,scale] motion-safe:duration-200 ease-settle",
+        variant !== "primary" &&
+          "disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline disabled:hover:text-muted",
         size,
         styles[variant],
         className,
