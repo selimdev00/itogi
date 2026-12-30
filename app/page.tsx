@@ -8,7 +8,10 @@ export default async function Page() {
     <>
       <Header />
       <Notebook
-        locked={!authorized((await cookies()).get(SESSION_COOKIE)?.value)}
+        locked={
+          process.env.NEXT_PUBLIC_CLOUD === "true" ||
+          !authorized((await cookies()).get(SESSION_COOKIE)?.value)
+        }
       />
     </>
   );

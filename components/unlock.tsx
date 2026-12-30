@@ -16,11 +16,20 @@ export function Unlock({ onUnlock }: { onUnlock: () => void }) {
     });
   }
   const autoUnlock = useEffectEvent(unlock);
+  const restoreSession = useEffectEvent(() =>
+    run(async () => {
+      const response = await fetch("/api/access", { cache: "no-store" });
+      if (response.status === 204) onUnlock();
+    }),
+  );
   useEffect(() => {
     const key = new URLSearchParams(location.hash.slice(1)).get("key");
     if (key) {
       history.replaceState(null, "", location.pathname);
       void autoUnlock(key);
+    } else if (process.env.NEXT_PUBLIC_CLOUD === "true") {
+      // The static page cannot read an HttpOnly cookie at build time.
+      void restoreSession();
     }
   }, []);
   return (

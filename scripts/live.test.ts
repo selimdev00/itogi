@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect } from "vitest";
 import { generate } from "@/lib/generate";
 
@@ -61,3 +62,29 @@ for (const item of cases)
     },
     65000,
   );
+
+test("long meeting with handoff, correction and unassigned task", async () => {
+  const text = readFileSync(
+    new URL("../docs/meeting.txt", import.meta.url),
+    "utf8",
+  );
+  const { tasks } = await generate(text, AbortSignal.timeout(60000));
+  console.log(
+    tasks.map(({ assignee, deadline, evidence }) => [
+      assignee,
+      deadline,
+      evidence.slice(0, 20),
+    ]),
+  );
+  expect(tasks).toHaveLength(8);
+  expect(tasks.every((t) => text.includes(t.evidence))).toBe(true);
+  expect(tasks.filter((t) => t.assignee === "Денис")).toHaveLength(2);
+  expect(tasks.find((t) => t.assignee === "Сергей")?.evidence).toContain(
+    "обезличу",
+  );
+  expect(tasks.find((t) => t.assignee === "Лена")?.deadline).toContain("11:00");
+  expect(tasks.find((t) => t.description.includes("накладн"))).toMatchObject({
+    assignee: null,
+    deadline: null,
+  });
+}, 65000);

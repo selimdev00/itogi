@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { POST } from "@/app/api/summarize/route";
 import { POST as login } from "@/app/api/access/route";
 import { authorized, session } from "@/lib/access";
-import { parseResult, generate, Offline } from "@/lib/generate";
+import { parseResult, generate, Offline, sources } from "@/lib/generate";
 import { createBudget } from "@/lib/budget";
 import { LIMIT, meetingText, NO_TASKS } from "@/lib/meeting";
 
@@ -31,24 +31,44 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 describe("output", () => {
-  it("returns exact excerpts", () =>
-    expect(parseResult(JSON.stringify(sample), text)).toEqual(sample));
-  it("rejects invented evidence", () =>
-    expect(() =>
-      parseResult(JSON.stringify(sample), "Иная встреча"),
-    ).toThrow());
-  it("omits ungrounded assignments and release dates", () => {
-    const data = {
-      ...sample,
-      tasks: [{ ...task, assignee: "Борис", deadline: "в пятницу" }],
-    };
+  const modelTask = {
+    description: task.description,
+    assignee: task.assignee,
+    deadline: null,
+    source: 1,
+  };
+  const json = (changes = {}) =>
+    JSON.stringify({ ...sample, tasks: [{ ...modelTask, ...changes }] });
+  it("uses the original source including the speaker", () => {
+    const line = "[01:05] Аня: Я проверю форму.";
     expect(
-      parseResult(JSON.stringify(data), "Борис: Релиз в пятницу. " + text)
+      parseResult(json({ source: 2 }), sources("Обсуждение.\n\n" + line))
         .tasks[0],
+    ).toEqual({ ...task, evidence: line });
+  });
+  it("keeps long unbroken transcripts within the source size limit", () => {
+    const input = "обсуждение ".repeat(1200) + "\n" + text;
+    const lines = sources(input);
+    expect(
+      lines.every((s) => s.length > 0 && s.length <= 1200 && input.includes(s)),
+    ).toBe(true);
+    expect(lines.at(-1)).toBe(text);
+  });
+  it("rejects invented or invalid sources", () => {
+    for (const source of [0, 2, 1.5, "1"])
+      expect(() => parseResult(json({ source }), [text])).toThrow();
+    expect(() => parseResult(json({ evidence: "Другое" }), [text])).toThrow();
+  });
+  it("omits ungrounded assignments and release dates", () => {
+    expect(
+      parseResult(json({ assignee: "Борис", deadline: "в пятницу" }), [
+        text,
+        "Борис: Релиз в пятницу.",
+      ]).tasks[0],
     ).toMatchObject({ deadline: null, assignee: null });
   });
   it("rejects invalid structured output", () =>
-    expect(() => parseResult('{"summary":"ok"}', text)).toThrow());
+    expect(() => parseResult('{"summary":"ok"}', [text])).toThrow());
   it("explicitly describes no actions", () =>
     expect(meetingText({ ...sample, tasks: [] })).toContain(NO_TASKS));
 });

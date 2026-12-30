@@ -8,13 +8,14 @@
     "check": "tsc --noEmit",
     "test": "vitest run tests",
     "test:e2e": "playwright test",
-    "test:live": "vitest run scripts/live.test.ts"
+    "test:live": "node --env-file-if-exists=.env.local ./node_modules/vitest/vitest.mjs run scripts/live.test.ts",
+    "build:cloud": "NEXT_PUBLIC_CLOUD=true next build",
+    "deploy": "npm run build:cloud && wrangler deploy"
   },
   "type": "module",
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",
     "@fontsource/pt-serif": "^6.0.0",
-    "@opencode/client": "2.6.7",
     "clsx": "^2.1.1",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
@@ -33,7 +34,8 @@
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "4.177.0"
   },
   "private": true
 }

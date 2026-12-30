@@ -1,6 +1,5 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
-  serverExternalPackages: ["@opencode/client"],
   devIndicators: false,
   poweredByHeader: false,
   async headers() {
@@ -21,4 +20,9 @@ const config: NextConfig = {
     ];
   },
 };
+if (process.env.NEXT_PUBLIC_CLOUD === "true") {
+  config.output = "export";
+  // Cloudflare serves the same static response headers from public/_headers.
+  delete config.headers;
+}
 export default config;

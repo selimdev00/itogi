@@ -161,7 +161,7 @@ export function Editor({ model }: { model: Model }) {
       <div className="mt-5 flex min-h-5 items-center justify-between gap-4 px-1 text-[11px] font-[550] text-muted sm:text-xs">
         <span className="mx-auto inline-flex items-center gap-1.5 sm:mx-0">
           <LockKeyhole size={14} />
-          Без сохранения истории · Обработка в OpenAI
+          Без сохранения истории · Обработка в Cloudflare
         </span>
         {!result && (
           <span className="hidden items-center gap-1.5 sm:inline-flex">

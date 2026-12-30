@@ -1,4 +1,4 @@
-// One Node process serves the demo. No client-supplied IP or identifier is trusted.
+// Per-process or per-isolate backpressure. Cloudflare also limits calls at the edge.
 export function createBudget(perMinute: number, total: number, concurrent = 2) {
   let recent: number[] = [];
   let active = 0,
