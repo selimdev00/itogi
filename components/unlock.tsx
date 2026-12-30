@@ -1,9 +1,10 @@
 "use client";
-import { useEffectEvent, useEffect } from "react";
+import { useEffectEvent, useEffect, useState } from "react";
 import { SubmitButton, Notice } from "@/components/ui";
 import { useRequest } from "@/hooks/use-request";
 
 export function Unlock({ onUnlock }: { onUnlock: () => void }) {
+  const [ready, setReady] = useState(false);
   const { pending, error, setError, run } = useRequest();
   function unlock(key: string) {
     return run(async () => {
@@ -23,6 +24,7 @@ export function Unlock({ onUnlock }: { onUnlock: () => void }) {
     }),
   );
   useEffect(() => {
+    setReady(true);
     const key = new URLSearchParams(location.hash.slice(1)).get("key");
     if (key) {
       history.replaceState(null, "", location.pathname);
@@ -34,6 +36,7 @@ export function Unlock({ onUnlock }: { onUnlock: () => void }) {
   }, []);
   return (
     <form
+      method="post"
       className="mx-auto grid w-full max-w-[480px] gap-4 rounded-2xl bg-white p-7 shadow-paper motion-safe:animate-enter"
       onSubmit={(e) => {
         e.preventDefault();
@@ -49,10 +52,12 @@ export function Unlock({ onUnlock }: { onUnlock: () => void }) {
         name="key"
         type="password"
         autoComplete="off"
+        disabled={!ready || pending}
         required
       />
       <Notice message={error} />
-      <SubmitButton pending={pending} busyLabel="Проверяем…">
+      <noscript>Для входа включите JavaScript в браузере.</noscript>
+      <SubmitButton pending={!ready || pending} busyLabel="Проверяем…">
         Открыть
       </SubmitButton>
     </form>

@@ -79,6 +79,7 @@ export function Editor({ model }: { model: Model }) {
   }
   return (
     <form
+      method="post"
       className={clsx("min-w-0", result ? "lg:sticky lg:top-5" : "")}
       onSubmit={(e) => {
         e.preventDefault();
