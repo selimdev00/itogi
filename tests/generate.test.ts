@@ -25,7 +25,17 @@ it("skips the second call for short transcripts and covered promises", async () 
   const run = vi.fn().mockResolvedValue(initial);
   await generate(first + "\n" + last, signal, { run });
   await generate(long.replace(last, "До встречи."), signal, { run });
-  expect(run).toHaveBeenCalledTimes(2);
+  await generate(
+    long.replace(last, "Оля: Я могу собрать отчёт. Я покажу, где он. Вот он."),
+    signal,
+    { run },
+  );
+  await generate(
+    long.replace(last, "Оля: В таблице два листа. Я покажу, где итог. Вот он."),
+    signal,
+    { run },
+  );
+  expect(run).toHaveBeenCalledTimes(4);
 });
 
 it("adds a missed promise only once and keeps literal evidence", async () => {

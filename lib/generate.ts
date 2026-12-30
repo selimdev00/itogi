@@ -149,8 +149,10 @@ export async function generate(
   if (lines.length < 25 || result.tasks.length >= 40 || signal.aborted)
     return result;
   const seen = new Set(result.tasks.map((t) => t.evidence));
-  // Narrow the optional review to unquoted first-person commitments.
-  const firstPerson = /(?:^|[.!?:]\s*)я\s+[а-яё]+[ую](?:сь)?(?=[^а-яё]|$)/iu;
+  // Only recheck turns that open with a direct commitment. Later remarks
+  // often describe options or actions performed during the call itself.
+  const firstPerson =
+    /(?:^|:\s*)я\s+(?!(?:могу|хочу|думаю|предлагаю|считаю)\s)[а-яё]+[ую](?:сь)?(?=[^а-яё]|$)/iu;
   const candidates = new Set(
     lines.filter((line) => !seen.has(line) && firstPerson.test(line)),
   );
