@@ -50,9 +50,13 @@ function groundTasks(tasks: ModelTask[], lines: string[]) {
   return tasks.map(({ source, ...task }) => {
     const evidence = lines[source - 1];
     if (!evidence) throw new Error("Unknown transcript line");
-    for (const key of ["assignee", "deadline"] as const) {
-      const value = task[key];
-      if (value && !evidence.includes(value)) task[key] = null;
+    if (task.assignee && !evidence.includes(task.assignee))
+      task.assignee = null;
+    if (task.deadline && !evidence.includes(task.deadline)) {
+      // The model may lowercase a deadline that starts a sentence.
+      const capitalized =
+        task.deadline[0].toUpperCase() + task.deadline.slice(1);
+      task.deadline = evidence.includes(capitalized) ? capitalized : null;
     }
     return { ...task, evidence };
   });

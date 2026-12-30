@@ -59,6 +59,17 @@ describe("output", () => {
       expect(() => parseResult(json({ source }), [text])).toThrow();
     expect(() => parseResult(json({ evidence: "Другое" }), [text])).toThrow();
   });
+  it("keeps the original casing when a deadline starts a sentence", () => {
+    const line = "Катя: До пятницы нужно проверить расписание.";
+    const item = parseResult(json({ assignee: null, deadline: "до пятницы" }), [
+      line,
+    ]).tasks[0];
+    expect(item).toMatchObject({
+      assignee: null,
+      deadline: "До пятницы",
+      evidence: line,
+    });
+  });
   it("omits ungrounded assignments and release dates", () => {
     expect(
       parseResult(json({ assignee: "Борис", deadline: "в пятницу" }), [
