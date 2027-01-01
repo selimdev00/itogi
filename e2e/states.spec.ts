@@ -35,7 +35,7 @@ test("sample sizes, protecting drafts and undo after clearing", async ({
   const editor = page.getByRole("textbox");
   await button(page, "Вставить пример").click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("listitem")).toHaveCount(3);
+  await expect(dialog.getByRole("listitem")).toHaveCount(5);
   expect(
     (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
   ).toEqual([]);
@@ -275,4 +275,121 @@ test("cancel aborts the actual fetch signal without an error", async ({
   await expect(editor).toBeEditable();
   await expect(editor).toHaveValue(text);
   expect(await history(page)).toEqual([]);
+});
+
+test("discussion, exact repeated quote, copy and restore", async ({
+  page,
+  context,
+}, info) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await button(page, "Вставить пример").click();
+  await button(page, /Спор без решения/).click();
+  const field = page.getByRole("textbox");
+  const raw = await field.inputValue();
+  const lines = raw.split("\n");
+  let start = 0;
+  const mentions = lines.map((text, i) => {
+    const item = { text, start, kind: i === 9 ? "open" : "option" };
+    start += text.length + 1;
+    return item;
+  });
+  const question = "Кто и когда перенесёт архив?";
+  const json = {
+    summary: "Перенос архива обсудили, решение отложили.",
+    tasks: [],
+    questions: [
+      {
+        description: "Перенести архив",
+        question,
+        options: [
+          "Пятница после десяти",
+          "Суббота утром",
+          "Воскресенье ночью",
+          "Понедельник до открытия",
+        ],
+        mentions,
+      },
+    ],
+  };
+  await page.route("**/api/summarize", (route) => route.fulfill({ json }));
+  await button(page, "Подвести итоги").click();
+  await expect(
+    page.getByRole("heading", { name: "Нужно уточнить" }),
+  ).toBeVisible();
+  await expect(page.getByText(question)).toBeVisible();
+  await button(page, "Скопировать всё").click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "Нужно уточнить",
+  );
+  await button(page, "Скопировать вопрос").click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    lines[9],
+  );
+  await page.reload();
+  await button(page, "История").click();
+  await button(page, /Перенос архива обсудили/).click();
+  await button(page, /Ход обсуждения/).click();
+  await expect(page.locator("blockquote")).toHaveCount(10);
+  await page.evaluate(() =>
+    Promise.allSettled(document.getAnimations().map((a) => a.finished)),
+  );
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.flatMap((v) =>
+      v.nodes.map((n) => n.failureSummary),
+    ),
+  ).toEqual([]);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page
+    .getByRole("heading", { name: "Нужно уточнить" })
+    .evaluate((e) => e.scrollIntoView());
+  await page.screenshot({
+    path: "/tmp/itogi-review-" + info.project.name + ".png",
+  });
+  await button(page, /Выделить в тексте/)
+    .nth(7)
+    .click();
+  expect(
+    await field.evaluate((e: HTMLTextAreaElement) => e.selectionStart),
+  ).toBe(raw.lastIndexOf(lines[4]));
+});
+
+test("changed deadline keeps original owner and both quotes", async ({
+  page,
+}) => {
+  await button(page, "Вставить пример").click();
+  await button(page, /Смена срока/).click();
+  const field = page.getByRole("textbox");
+  const raw = await field.inputValue();
+  const [first, second] = raw.split("\n");
+  const task = {
+    description: "Подготовить отчёт по возвратам с разбивкой по магазинам",
+    assignee: "Аня",
+    deadline: "на пятницу",
+    evidence: second,
+    mentions: [
+      { start: 0, text: first, kind: "confirm" },
+      { start: first.length + 1, text: second, kind: "change" },
+    ],
+  };
+  await page.route("**/api/summarize", (route) =>
+    route.fulfill({
+      json: { summary: "Срок сдачи отчёта перенесли.", tasks: [task] },
+    }),
+  );
+  await button(page, "Подвести итоги").click();
+  await button(page, /Аня.*на пятницу.*Ход обсуждения/).click();
+  await expect(page.locator("blockquote")).toHaveText([first, second]);
+  for (const [i, pos] of [0, first.length + 1].entries()) {
+    await button(page, /Выделить в тексте/)
+      .nth(i)
+      .click();
+    await expect(field).toBeFocused();
+    expect(
+      await field.evaluate((e: HTMLTextAreaElement) => e.selectionStart),
+    ).toBe(pos);
+  }
 });

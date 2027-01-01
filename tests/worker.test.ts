@@ -20,8 +20,8 @@ const meeting = {
 const model = {
   ...meeting,
   tasks: meeting.tasks.map(({ evidence: _, ...task }) => ({
-    ...task,
-    source: 1,
+    description: task.description,
+    mentions: [{ source: 1, kind: "confirm", assignee: task.assignee }],
   })),
 };
 function setup() {
@@ -67,7 +67,7 @@ it("checks cookie, quota and response grounding before returning results", async
     worker.fetch(new Request(origin + "access", { headers: { cookie } }), env);
   expect((await check()).status).toBe(204);
   const result = await submit(cookie);
-  expect(await result.json()).toEqual(meeting);
+  expect(await result.json()).toMatchObject(meeting);
   expect(run).toHaveBeenCalledWith(
     MODEL,
     expect.objectContaining({ reasoning_effort: "low" }),
@@ -79,7 +79,9 @@ it("checks cookie, quota and response grounding before returning results", async
   run.mockResolvedValueOnce({
     response: JSON.stringify({
       ...model,
-      tasks: [{ ...model.tasks[0], source: 7 }],
+      tasks: [
+        { ...model.tasks[0], mentions: [{ source: 7, kind: "confirm" }] },
+      ],
     }),
   });
   expect((await submit(cookie)).status).toBe(502);

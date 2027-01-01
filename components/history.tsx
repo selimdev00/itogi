@@ -50,6 +50,9 @@ export function History({ model }: { model: Model }) {
                         </span>
                         <span className="mt-1.5 block text-[13px] text-muted tabular-nums">
                           {when} · Задач: {result.tasks.length}
+                          {result.questions?.length
+                            ? " · Уточнить: " + result.questions.length
+                            : ""}
                         </span>
                       </button>
                       <Button

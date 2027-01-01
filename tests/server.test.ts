@@ -32,19 +32,27 @@ afterEach(() => {
 });
 describe("output", () => {
   const modelTask = {
-    description: task.description,
+    kind: "confirm",
     assignee: task.assignee,
     deadline: null,
     source: 1,
   };
   const json = (changes = {}) =>
-    JSON.stringify({ ...sample, tasks: [{ ...modelTask, ...changes }] });
+    JSON.stringify({
+      ...sample,
+      tasks: [
+        {
+          description: task.description,
+          mentions: [{ ...modelTask, ...changes }],
+        },
+      ],
+    });
   it("uses the original source including the speaker", () => {
     const line = "[01:05] Аня: Я проверю форму.";
     expect(
       parseResult(json({ source: 2 }), sources("Обсуждение.\n\n" + line))
         .tasks[0],
-    ).toEqual({ ...task, evidence: line });
+    ).toMatchObject({ ...task, evidence: line });
   });
   it("keeps long unbroken transcripts within the source size limit", () => {
     const input = "обсуждение ".repeat(1200) + "\n" + text;

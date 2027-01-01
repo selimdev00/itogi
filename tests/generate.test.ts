@@ -17,7 +17,15 @@ const missed = {
   source: 25,
 };
 const initial = {
-  response: JSON.stringify({ summary: "План готов.", tasks: [task] }),
+  response: JSON.stringify({
+    summary: "План готов.",
+    tasks: [
+      {
+        description: task.description,
+        mentions: [{ kind: "confirm", assignee: task.assignee, source: 1 }],
+      },
+    ],
+  }),
 };
 const signal = new AbortController().signal;
 

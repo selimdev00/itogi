@@ -48,9 +48,10 @@ function selectionTop(field: HTMLTextAreaElement) {
 export async function highlightQuote(
   field: HTMLTextAreaElement,
   quote: string,
+  position?: number,
 ) {
-  const start = field.value.indexOf(quote);
-  if (start < 0) return;
+  const start = position ?? field.value.indexOf(quote);
+  if (start < 0 || !field.value.startsWith(quote, start)) return;
   field.focus({ preventScroll: true });
   field.setSelectionRange(start, start + quote.length);
   if (!(await afterLayout(field)) || field.selectionStart !== start) return;

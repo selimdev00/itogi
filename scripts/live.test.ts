@@ -1,3 +1,4 @@
+import { CHANGES, DEBATE, examples } from "@/lib/client";
 import { readFileSync } from "node:fs";
 import { test, expect } from "vitest";
 import { generate } from "@/lib/generate";
@@ -76,6 +77,14 @@ test("long meeting with handoff, correction and unassigned task", async () => {
       evidence.slice(0, 20),
     ]),
   );
+  const lena = tasks.find((t) => t.assignee === "Лена")!;
+  expect(lena.mentions?.map((m) => m.text.slice(0, 7))).toEqual(
+    expect.arrayContaining(["[06:28]", "[18:34]"]),
+  );
+  expect(lena.description).toMatch(
+    /отключ|выключ|обрыв|потер|без сет|пропад/iu,
+  );
+  expect(lena.description).toMatch(/задерж/iu);
   expect(tasks).toHaveLength(8);
   expect(tasks.every((t) => text.includes(t.evidence))).toBe(true);
   expect(tasks.filter((t) => t.assignee === "Денис")).toHaveLength(2);
@@ -87,4 +96,64 @@ test("long meeting with handoff, correction and unassigned task", async () => {
     assignee: null,
     deadline: null,
   });
+}, 65000);
+
+test("changes", async () => {
+  const result = await generate(CHANGES, AbortSignal.timeout(60000));
+  console.log(JSON.stringify(result));
+  expect(result.tasks).toHaveLength(3);
+  expect(
+    result.tasks.find((t) => t.description.includes("отчёт")),
+  ).toMatchObject({
+    assignee: "Аня",
+    deadline: expect.stringContaining("пятниц"),
+    description: expect.stringContaining("магазин"),
+  });
+  expect(
+    result.tasks.find((t) => t.description.includes("памят")),
+  ).toMatchObject({
+    assignee: "Ира",
+    deadline: expect.stringContaining("четверг"),
+  });
+}, 65000);
+test("debate", async () => {
+  const result = await generate(DEBATE, AbortSignal.timeout(60000));
+  console.log(JSON.stringify(result));
+  expect(result.tasks).toHaveLength(0);
+  expect(result.questions).toHaveLength(1);
+  expect(result.questions![0].mentions.map((m) => m.text)).toEqual(
+    DEBATE.split("\n"),
+  );
+  expect(result.questions![0].question).toMatch(
+    /кто|кем|кому|ответствен|исполн/iu,
+  );
+  expect(result.questions![0].options.length).toBeGreaterThanOrEqual(4);
+}, 65000);
+test("medium", async () => {
+  const result = await generate(
+    examples("")[1].text,
+    AbortSignal.timeout(60000),
+  );
+  console.log(JSON.stringify(result));
+  const nina = result.tasks.filter((t) => t.assignee === "Нина");
+  expect(nina).toHaveLength(1);
+  expect(nina[0].deadline).toContain("четверг");
+  expect(nina[0].mentions?.some((m) => m.text.includes("к среде"))).toBe(true);
+}, 65000);
+
+test("namesakes, cancellation and separate commitments", async () => {
+  const text = `Саша Орлов: Я сверю цены и подготовлю памятку для склада.
+Саша Белова: А я проверю адреса доставки.
+Ира: Памятку для склада отменяем. Цены всё равно сверяем.
+Саша Орлов: Да, цены сверю. Возможно, потом сделаем ещё и опрос.
+Саша Белова: Фотографии товаров я уже загрузила.`;
+  const result = await generate(text, AbortSignal.timeout(60000));
+  console.log(JSON.stringify(result));
+  expect(result.tasks).toHaveLength(2);
+  expect(
+    result.tasks.find((t) => t.assignee === "Саша Орлов")?.description,
+  ).toMatch(/цен/iu);
+  expect(
+    result.tasks.find((t) => t.assignee === "Саша Белова")?.description,
+  ).toMatch(/адрес/iu);
 }, 65000);

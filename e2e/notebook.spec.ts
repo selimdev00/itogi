@@ -262,7 +262,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       });
     }
     for (const i of [3, 0, 5]) {
-      const task = results.getByRole("listitem").nth(i);
+      const task = results.locator(":scope > ul > li").nth(i);
       await task.getByRole("button", { name: /Цитата/ }).click();
       await task.getByText("Выделить в тексте").click();
       await expect(editor).toBeFocused();

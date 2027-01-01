@@ -57,8 +57,8 @@ export function useMeeting(
     request.cancel();
     editor.current?.focus();
   }
-  function highlight(quote: string) {
-    if (editor.current) void highlightQuote(editor.current, quote);
+  function highlight(quote: string, start?: number) {
+    if (editor.current) void highlightQuote(editor.current, quote, start);
   }
   function submit() {
     if (request.pending) return;

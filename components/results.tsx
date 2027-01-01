@@ -3,6 +3,10 @@ import { CalendarDays, ChevronDown, UserRound } from "lucide-react";
 import {
   type Meeting,
   type Task,
+  type Mention,
+  type Question,
+  labels,
+  questionText,
   meetingText,
   taskText,
   NO_TASKS,
@@ -11,7 +15,81 @@ import { afterLayout, scrollBehavior } from "@/lib/navigation";
 import { Button, Expand, Heading } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
 
-type Highlight = (quote: string) => void;
+type Highlight = (quote: string, start?: number) => void;
+function Quotes({
+  mentions,
+  highlight,
+}: {
+  mentions: (Partial<Mention> & { text: string })[];
+  highlight: Highlight;
+}) {
+  return (
+    <ol>
+      {mentions.map(({ text, start, kind }, i) => (
+        <li className="mt-3" key={i}>
+          {mentions.length > 1 && kind && (
+            <p className="text-sm font-bold text-muted">
+              {i + 1}. {labels[kind]}
+            </p>
+          )}
+          <blockquote className="my-2 rounded-md bg-quote px-4 py-2.5 font-serif leading-relaxed whitespace-pre-wrap italic">
+            {text}
+          </blockquote>
+          <Button
+            variant="link"
+            className="mx-1.5 mb-1.5"
+            onClick={() => highlight(text, start)}
+          >
+            Выделить в тексте
+            {mentions.length > 1 && (
+              <span className="sr-only">реплику {i + 1}</span>
+            )}
+          </Button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function QuestionRow({
+  item,
+  highlight,
+}: {
+  item: Question;
+  highlight: Highlight;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <li className="border-t border-line py-5 last:border-b">
+      <h3 className="text-[17px] font-bold">{item.description}</h3>
+      <p className="mt-2">{item.question}</p>
+      {item.options.length > 0 && (
+        <ul className="my-3 list-disc space-y-1 pl-5 marker:text-accent">
+          {item.options.map((o, i) => (
+            <li key={i}>{o}</li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <Button
+          variant="link"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+        >
+          Ход обсуждения · {item.mentions.length}
+          <ChevronDown className={open ? "rotate-180" : ""} />
+        </Button>
+        <CopyButton text={questionText(item)} label="Скопировать вопрос" />
+      </div>
+      <Expand open={open} id={id}>
+        <Quotes mentions={item.mentions} highlight={highlight} />
+      </Expand>
+    </li>
+  );
+}
+
 type TaskProps = {
   task: Task;
   open: boolean;
@@ -46,7 +124,9 @@ function TaskRow({ task, open, onToggle, highlight }: TaskProps) {
               </span>
             )}
             <span className="text-accent">
-              Цитата
+              {task.mentions && task.mentions.length > 1
+                ? "Ход обсуждения · " + task.mentions.length
+                : "Цитата"}
               <ChevronDown className="motion-safe:duration-250 ease-settle group-aria-expanded:rotate-180 motion-safe:transition-transform" />
             </span>
           </span>
@@ -54,16 +134,10 @@ function TaskRow({ task, open, onToggle, highlight }: TaskProps) {
         <CopyButton text={taskText(task)} />
       </div>
       <Expand id={id} open={open}>
-        <blockquote className="my-2 rounded-md bg-quote px-4 py-2.5 font-serif leading-relaxed whitespace-pre-wrap italic">
-          {task.evidence}
-        </blockquote>
-        <Button
-          variant="link"
-          className="mx-1.5 mb-1.5"
-          onClick={() => highlight(task.evidence)}
-        >
-          Выделить в тексте
-        </Button>
+        <Quotes
+          mentions={task.mentions ?? [{ text: task.evidence }]}
+          highlight={highlight}
+        />
       </Expand>
     </li>
   );
@@ -129,6 +203,16 @@ export function Results({
       ) : (
         <p className="mt-4">{NO_TASKS}</p>
       )}
+      {data.questions?.length ? (
+        <div className="mt-8">
+          <Heading>Нужно уточнить</Heading>
+          <ul className="mt-4">
+            {data.questions.map((item, i) => (
+              <QuestionRow key={i} item={item} highlight={highlight} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }
